@@ -29,11 +29,13 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const ADMIN_FILE = path.resolve(DATA_DIR, 'system-admin.json');
+const SESSION_SECRET_FILE = path.resolve(DATA_DIR, '.session-secret');
 const LEAGUE_PIX_FILE = path.resolve(DATA_DIR, 'league-pix-config.json');
 const LEAGUE_BRAND_FILE = path.resolve(DATA_DIR, 'league-brand-config.json');
 const MP_PAYMENTS_FILE = path.resolve(DATA_DIR, 'mp-payments.json');
 if (
   !ADMIN_FILE.startsWith(`${DATA_DIR}${path.sep}`) ||
+  !SESSION_SECRET_FILE.startsWith(`${DATA_DIR}${path.sep}`) ||
   !LEAGUE_PIX_FILE.startsWith(`${DATA_DIR}${path.sep}`) ||
   !LEAGUE_BRAND_FILE.startsWith(`${DATA_DIR}${path.sep}`) ||
   !MP_PAYMENTS_FILE.startsWith(`${DATA_DIR}${path.sep}`)
@@ -86,8 +88,29 @@ interface StoredMpPaymentRecord {
   approvedAt?: string;
 }
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+function getOrCreateSessionSecret(): string {
+  const fromEnv = process.env.SESSION_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      const existing = fs.readFileSync(SESSION_SECRET_FILE, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(SESSION_SECRET_FILE, generated, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = getOrCreateSessionSecret();
+const ADMIN_SESSION_COOKIE = 'ligapro_admin_session';
+const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 25;
@@ -227,7 +250,7 @@ function buildPublicAdminSession(user: {
     nome: user.nome,
     email: user.email,
     role: 'admin_sistema',
-    exp: Date.now() + 12 * 60 * 60 * 1000,
+    exp: Date.now() + ADMIN_SESSION_TTL_MS,
   });
   return {
     user: {
@@ -238,6 +261,65 @@ function buildPublicAdminSession(user: {
     },
     token,
   };
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return req.secure || forwardedProto === 'https';
+}
+
+function readCookieValue(req: Request, name: string): string {
+  const raw = req.headers.cookie;
+  if (typeof raw !== 'string' || !raw) return '';
+  const parts = raw.split(';');
+  for (const part of parts) {
+    const eqIndex = part.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = part.slice(0, eqIndex).trim();
+    if (key === name) {
+      try {
+        return decodeURIComponent(part.slice(eqIndex + 1).trim());
+      } catch {
+        return part.slice(eqIndex + 1).trim();
+      }
+    }
+  }
+  return '';
+}
+
+function extractAdminToken(req: Request): string {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice('Bearer '.length).trim();
+    if (bearer) return bearer;
+  }
+  return readCookieValue(req, ADMIN_SESSION_COOKIE);
+}
+
+function setAdminSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSeconds = Math.floor(ADMIN_SESSION_TTL_MS / 1000);
+  const attrs = [
+    `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${maxAgeSeconds}`,
+    isHttpsRequest(req) ? 'SameSite=None; Secure' : 'SameSite=Lax',
+  ];
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearAdminSessionCookie(req: Request, res: Response): void {
+  const attrs = [
+    `${ADMIN_SESSION_COOKIE}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+    isHttpsRequest(req) ? 'SameSite=None; Secure' : 'SameSite=Lax',
+  ];
+  res.setHeader('Set-Cookie', attrs.join('; '));
 }
 
 function getMpAccessToken(): string {
@@ -898,7 +980,9 @@ async function startServer() {
       return;
     }
 
-    res.status(201).json(buildPublicAdminSession(record));
+    const session = buildPublicAdminSession(record);
+    setAdminSessionCookie(req, res, session.token);
+    res.status(201).json(session);
   });
 
   app.post('/api/system-admin/login', (req: Request, res: Response) => {
@@ -923,13 +1007,13 @@ async function startServer() {
       const emailOk = constantTimeStringEqual(cleanEmail, envAdmin.email);
       const passOk = constantTimeStringEqual(rawPassword, envAdmin.password);
       if (emailOk && passOk) {
-        res.json(
-          buildPublicAdminSession({
-            id: 'sys-admin-env',
-            nome: envAdmin.nome,
-            email: envAdmin.email,
-          })
-        );
+        const session = buildPublicAdminSession({
+          id: 'sys-admin-env',
+          nome: envAdmin.nome,
+          email: envAdmin.email,
+        });
+        setAdminSessionCookie(req, res, session.token);
+        res.json(session);
         return;
       }
       res.status(401).json({ error: 'Credenciais inválidas.' });
@@ -953,18 +1037,25 @@ async function startServer() {
       return;
     }
 
-    res.json(buildPublicAdminSession(stored));
+    const session = buildPublicAdminSession(stored);
+    setAdminSessionCookie(req, res, session.token);
+    res.json(session);
+  });
+
+  app.post('/api/system-admin/logout', (req: Request, res: Response) => {
+    clearAdminSessionCookie(req, res);
+    res.json({ ok: true });
   });
 
   app.get('/api/system-admin/me', (req: Request, res: Response) => {
-    const authHeader = req.headers.authorization;
-    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    const token = extractAdminToken(req);
+    if (!token) {
       res.status(401).json({ error: 'Sessão administrativa ausente.' });
       return;
     }
-    const token = authHeader.slice('Bearer '.length).trim();
     const payload = verifyAdminToken(token);
     if (!payload) {
+      clearAdminSessionCookie(req, res);
       res.status(401).json({ error: 'Sessão administrativa expirada ou inválida.' });
       return;
     }
@@ -1038,11 +1129,7 @@ async function startServer() {
     if (!checkRateLimit(req, res)) return;
     const adminInstalled = Boolean(getEnvAdminConfig() || readStoredAdmin());
     if (adminInstalled) {
-      const authHeader = req.headers.authorization;
-      const token =
-        typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
-          ? authHeader.slice('Bearer '.length).trim()
-          : '';
+      const token = extractAdminToken(req);
       const validAdmin = token ? verifyAdminToken(token) : null;
       const currentStatus = await checkSupabaseSchemaStatus();
       if (currentStatus.schemaReady || !validAdmin) {

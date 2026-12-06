@@ -1063,14 +1063,6 @@ export const ProfileModule: React.FC = () => {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => openAuthModal('register')}
-                  className="min-h-[42px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-200 hover:bg-white/10 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4 text-[#22c55e]" />
-                  <span>Nova Conta</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => void logoutUser()}
                   className="min-h-[42px] px-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 flex items-center gap-1.5 cursor-pointer"
                 >

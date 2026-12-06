@@ -599,6 +599,7 @@ function generateSalt(): string {
 }
 
 const ACTIVE_SESSION_STORAGE_KEY = 'ligafull_active_session_v1';
+const ACTIVE_TAB_STORAGE_KEY = 'ligafull_active_tab_v1';
 const LOCAL_ACCOUNTS_STORAGE_KEY = 'ligafull_local_accounts_v1';
 
 interface StoredSessionSnapshot {
@@ -608,32 +609,74 @@ interface StoredSessionSnapshot {
 
 function loadActiveSession(): StoredSessionSnapshot | null {
   if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSessionSnapshot>;
-    if (!parsed?.currentUser?.id || !parsed.currentUser.email || !parsed.role) {
-      return null;
+  const sources = [window.localStorage, window.sessionStorage];
+  for (const storage of sources) {
+    try {
+      const raw = storage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Partial<StoredSessionSnapshot>;
+      if (!parsed?.currentUser?.id || !parsed.role) {
+        continue;
+      }
+      return {
+        currentUser: {
+          ...parsed.currentUser,
+          email: parsed.currentUser.email ?? '',
+        },
+        role: parsed.role,
+      };
+    } catch {
+      // Try next storage fallback
     }
-    return {
-      currentUser: parsed.currentUser,
-      role: parsed.role,
-    };
-  } catch {
-    return null;
   }
+  return null;
 }
 
 function saveActiveSession(snapshot: StoredSessionSnapshot | null): void {
   if (typeof window === 'undefined') return;
+  const targets = [window.localStorage, window.sessionStorage];
+  for (const storage of targets) {
+    try {
+      if (!snapshot) {
+        storage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      } else {
+        storage.setItem(
+          ACTIVE_SESSION_STORAGE_KEY,
+          JSON.stringify(snapshot)
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+}
+
+function loadSavedActiveTab(initialRole: UserRole): ActiveTab {
+  if (typeof window === 'undefined') return 'feed';
   try {
-    if (!snapshot) {
-      window.localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
+    if (
+      raw === 'feed' ||
+      raw === 'campeonatos' ||
+      raw === 'sumula' ||
+      raw === 'perfil' ||
+      (raw === 'admin' && (initialRole === 'admin_sistema' || initialRole === 'admin_liga'))
+    ) {
+      return raw;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'feed';
+}
+
+function saveActiveTab(tab: ActiveTab | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!tab) {
+      window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(
-        ACTIVE_SESSION_STORAGE_KEY,
-        JSON.stringify(snapshot)
-      );
+      window.sessionStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tab);
     }
   } catch {
     // Ignore storage quota errors
@@ -698,13 +741,20 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<UserRole>(
     () => initialSessionRef.current?.role ?? 'torcedor'
   );
-  const [activeTab, setActiveTabState] = useState<ActiveTab>('feed');
+  const [activeTab, setActiveTabState] = useState<ActiveTab>(() =>
+    loadSavedActiveTab(initialSessionRef.current?.role ?? 'torcedor')
+  );
   const [inspectedSocialAuthor, setInspectedSocialAuthor] =
     useState<InspectedSocialAuthor | null>(null);
   const setActiveTab = useCallback(
     (tabOrUpdater: ActiveTab | ((prev: ActiveTab) => ActiveTab)) => {
       setInspectedSocialAuthor(null);
-      setActiveTabState(tabOrUpdater);
+      setActiveTabState((prev) => {
+        const next =
+          typeof tabOrUpdater === 'function' ? tabOrUpdater(prev) : tabOrUpdater;
+        saveActiveTab(next);
+        return next;
+      });
     },
     []
   );
@@ -1129,7 +1179,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/system-admin/status')
+    const statusPromise = fetch('/api/system-admin/status', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then(
         (
@@ -1149,10 +1199,56 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       )
       .catch(() => {
         // Ignore if running in static preview without backend
-      })
-      .finally(() => {
-        if (active) setServerAdminStatusLoaded(true);
       });
+
+    const sessionPromise = fetch('/api/system-admin/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          payload: {
+            user?: {
+              id: string;
+              nome: string;
+              email: string;
+              tipo: 'admin_sistema';
+            };
+          } | null
+        ) => {
+          if (!active || !payload?.user || payload.user.tipo !== 'admin_sistema') {
+            return;
+          }
+          // Só restaura o Admin Geral se não houver outra conta de usuário ativa salva
+          if (loadActiveSession()) return;
+          const meta = loadLigaFullMeta();
+          const sysUser: AuthUser = {
+            id: payload.user.id,
+            perfilId: payload.user.id,
+            nome: payload.user.nome,
+            email: payload.user.email,
+            tipo: 'admin_sistema',
+            avatar_url: null,
+            favoriteTeamIds: [],
+            favoriteAthleteIds: meta.fanIdolsByUserId?.[payload.user.id] ?? [],
+          };
+          setCurrentUser(sysUser);
+          setRole('admin_sistema');
+          try {
+            const savedTab = window.sessionStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
+            if (savedTab === 'admin') {
+              setActiveTabState('admin');
+            }
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      )
+      .catch(() => {
+        // Ignore if running without backend
+      });
+
+    void Promise.all([statusPromise, sessionPromise]).finally(() => {
+      if (active) setServerAdminStatusLoaded(true);
+    });
 
     fetch('/api/payments/mercadopago/status')
       .then((res) => (res.ok ? res.json() : null))
@@ -2374,6 +2470,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
         const srvRes = await fetch('/api/system-admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({ email: cleanEmail, password }),
         });
         if (srvRes.ok) {
@@ -2624,12 +2721,21 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
   const logoutUser = useCallback(async () => {
     adminBearerTokenRef.current = null;
     try {
+      await fetch('/api/system-admin/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore network errors during logout
+    }
+    try {
       await supabase.auth.signOut();
     } catch {
       // Ignore network errors during local signout
     }
+    saveActiveTab(null);
     persistUserSession(null, 'torcedor');
-    setActiveTab((prev) => (prev === 'admin' ? 'feed' : prev));
+    setActiveTabState((prev) => (prev === 'admin' ? 'feed' : prev));
     setPendingPostComposer(false);
     showToast('Você saiu da sua conta. Use Entrar ou Cadastrar quando quiser.');
   }, [persistUserSession, showToast]);
@@ -5217,6 +5323,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       const srvRes = await fetch('/api/system-admin/install', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           nome: cleanNome,
           email: cleanEmail,
