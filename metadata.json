@@ -1,0 +1,6 @@
+{
+  "name": "LigaPro BR",
+  "description": "Plataforma mobile-first para gestão de ligas de futebol amador e profissional integrada a uma rede social para atletas e torcedores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
