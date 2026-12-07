@@ -43,7 +43,7 @@ import { ResilientImage } from './ResilientImage';
 import { TeamCrest } from './TeamCrest';
 
 type ChampSubTab = 'matches' | 'clubs' | 'standings' | 'rankings' | 'financeiro';
-type RankingCategory = 'goals' | 'assists' | 'cards' | 'fans';
+type RankingCategory = 'goals' | 'assists' | 'fans';
 
 function formatMatchDateLine(iso: string | null) {
   if (!iso) return 'Data e horário a definir';
@@ -104,6 +104,7 @@ export const ChampionshipsModule: React.FC = () => {
   const [subTab, setSubTab] = useState<ChampSubTab>('matches');
   const [statusFilter, setStatusFilter] = useState<MatchStatus | 'all'>('all');
   const [rankingCat, setRankingCat] = useState<RankingCategory>('goals');
+  const [showAllScorers, setShowAllScorers] = useState(false);
   const [selectedRodada, setSelectedRodada] = useState<number>(1);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [editingMatch, setEditingMatch] = useState<Partida | null>(null);
@@ -290,24 +291,18 @@ export const ChampionshipsModule: React.FC = () => {
     const list = atletas.filter((a) => !a.time_id || teamIds.has(a.time_id));
 
     if (rankingCat === 'goals') {
-      return [...list].sort((a, b) => b.gols - a.gols || b.assistencias - a.assistencias);
+      return [...list]
+        .filter((a) => a.gols > 0)
+        .sort((a, b) => b.gols - a.gols || b.assistencias - a.assistencias);
     }
     if (rankingCat === 'assists') {
       return [...list].sort((a, b) => b.assistencias - a.assistencias || b.gols - a.gols);
     }
-    if (rankingCat === 'fans') {
-      return [...list].sort(
-        (a, b) =>
-          getAthleteFanCount(b.id) - getAthleteFanCount(a.id) ||
-          b.gols - a.gols ||
-          a.nome.localeCompare(b.nome)
-      );
-    }
     return [...list].sort(
       (a, b) =>
-        b.cartoes_vermelhos * 3 +
-        b.cartoes_amarelos -
-        (a.cartoes_vermelhos * 3 + a.cartoes_amarelos)
+        getAthleteFanCount(b.id) - getAthleteFanCount(a.id) ||
+        b.gols - a.gols ||
+        a.nome.localeCompare(b.nome)
     );
   }, [atletas, champTeams, getAthleteFanCount, rankingCat]);
 
@@ -968,13 +963,15 @@ export const ChampionshipsModule: React.FC = () => {
                 ['goals', 'Artilharia'],
                 ['assists', 'Assistências'],
                 ['fans', 'Mais Fãs'],
-                ['cards', 'Cartões'],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => setRankingCat(key)}
+                onClick={() => {
+                  setRankingCat(key);
+                  setShowAllScorers(false);
+                }}
                 className={`min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   rankingCat === key
                     ? 'bg-[#22c55e] text-slate-950'
@@ -987,7 +984,17 @@ export const ChampionshipsModule: React.FC = () => {
           </div>
 
           <div className="bg-[#101713] border border-white/10 rounded-2xl divide-y divide-white/5">
-            {rankedAthletes.map((a, idx) => {
+            {rankedAthletes.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-slate-400">
+                {rankingCat === 'goals'
+                  ? 'Nenhum gol marcado neste campeonato até o momento.'
+                  : 'Nenhum atleta registrado nesta lista.'}
+              </div>
+            ) : (
+              (rankingCat === 'goals' && !showAllScorers
+                ? rankedAthletes.slice(0, 10)
+                : rankedAthletes
+              ).map((a, idx) => {
               const team = getTimeById(a.time_id);
               const extra = ligaMeta.athleteExtraById[a.id];
               return (
@@ -1082,22 +1089,26 @@ export const ChampionshipsModule: React.FC = () => {
                         </span>
                       </span>
                     )}
-
-                    {rankingCat === 'cards' && (
-                      <div className="flex items-center gap-3 font-mono-num text-sm shrink-0">
-                        <span className="text-amber-300 font-bold tabular-nums">
-                          {a.cartoes_amarelos} AM
-                        </span>
-                        <span className="text-rose-400 font-bold tabular-nums">
-                          {a.cartoes_vermelhos} VM
-                        </span>
-                      </div>
-                    )}
                   </div>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
+
+          {rankingCat === 'goals' && rankedAthletes.length > 10 && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAllScorers((prev) => !prev)}
+                className="min-h-[42px] px-5 rounded-xl bg-[#101713] border border-white/15 hover:border-[#22c55e]/50 hover:text-[#22c55e] text-xs sm:text-sm font-bold text-slate-200 cursor-pointer transition-colors"
+              >
+                {showAllScorers
+                  ? 'Mostrar apenas Top 10'
+                  : `Mostrar todos (${rankedAthletes.length} artilheiros)`}
+              </button>
+            </div>
+          )}
         </section>
       )}
 
