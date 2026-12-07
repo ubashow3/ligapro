@@ -532,9 +532,9 @@ export const ProfileModule: React.FC = () => {
                     Ficha na Liga
                   </p>
                   <p className="text-sm font-bold text-white">
-                    {athleteClub?.nome ?? 'Clube da Liga'} · Camisa{' '}
-                    {inspectedDetails.matchedAtleta.numero_camisa} ·{' '}
-                    {inspectedDetails.matchedAtleta.posicao}
+                    {athleteClub?.nome ?? 'Clube da Liga'} ·{' '}
+                    {inspectedDetails.matchedAtleta.posicao} · ID{' '}
+                    {inspectedDetails.matchedAtleta.id}
                   </p>
                 </div>
               </div>
