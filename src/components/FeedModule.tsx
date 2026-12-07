@@ -37,6 +37,7 @@ import {
   DEFAULT_FEED_ALGORITHM_SETTINGS,
   isSystemAdminRole,
 } from '../lib/ligaFullUtils';
+import { AthleteDetailModal, ClubDetailModal } from './ClubAthleteDetailModal';
 import { ResilientImage } from './ResilientImage';
 import { TeamCrest } from './TeamCrest';
 
@@ -135,6 +136,8 @@ export const FeedModule: React.FC = () => {
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [feedSort, setFeedSort] = useState<'algorithm' | 'recent'>('algorithm');
+  const [inspectedClubId, setInspectedClubId] = useState<string | null>(null);
+  const [inspectedAthleteId, setInspectedAthleteId] = useState<string | null>(null);
 
   // Create Post Modal State
   const [isComposerOpen, setIsComposerOpen] = useState(false);
@@ -991,13 +994,16 @@ export const FeedModule: React.FC = () => {
                 {fanTeams.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {fanTeams.map((t) => (
-                      <span
+                      <button
                         key={t.id}
-                        className="px-2.5 py-1 rounded-lg bg-[#0B100D] border border-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                        type="button"
+                        onClick={() => setInspectedClubId(t.id)}
+                        title="Ver detalhes do clube e elenco"
+                        className="px-2.5 py-1 rounded-lg bg-[#0B100D] border border-white/10 hover:border-[#22c55e]/60 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <TeamCrest team={t} size="xs" />
                         <span>{t.nome}</span>
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -1005,13 +1011,16 @@ export const FeedModule: React.FC = () => {
                 {fanIdols.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {fanIdols.map((idol) => (
-                      <span
+                      <button
                         key={idol.id}
-                        className="px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/35 text-xs font-semibold text-amber-200 inline-flex items-center gap-1"
+                        type="button"
+                        onClick={() => setInspectedAthleteId(idol.id)}
+                        title="Ver detalhes do atleta e do clube"
+                        className="px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/35 hover:border-amber-300 text-xs font-semibold text-amber-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
                         <span>{ligaMeta.athleteExtraById[idol.id]?.apelido || idol.nome}</span>
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -1044,20 +1053,25 @@ export const FeedModule: React.FC = () => {
                       key={atleta.id}
                       className="py-2.5 flex items-center justify-between gap-2.5"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedAthleteId(atleta.id)}
+                        title="Ver detalhes do atleta e do clube"
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
+                      >
                         <span className="font-mono-num text-xs font-bold text-amber-300 w-5 shrink-0">
                           0{idx + 1}
                         </span>
                         <TeamCrest team={t} size="xs" />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-white truncate">
+                          <p className="text-xs font-bold text-white group-hover:text-[#22c55e] truncate transition-colors">
                             {ligaMeta.athleteExtraById[atleta.id]?.apelido || atleta.nome}
                           </p>
                           <p className="text-[11px] text-slate-400 truncate tabular-nums">
                             {t?.sigla ?? 'LIGA'} · {fansCount} fã(s)
                           </p>
                         </div>
-                      </div>
+                      </button>
 
                       <button
                         type="button"
@@ -1317,6 +1331,26 @@ export const FeedModule: React.FC = () => {
           </form>
         </div>
       )}
+      <ClubDetailModal
+        clubId={inspectedClubId}
+        onClose={() => setInspectedClubId(null)}
+        onSelectAthlete={(id) => {
+          setInspectedClubId(null);
+          setInspectedAthleteId(id);
+        }}
+        onManageFavorites={() => {
+          setInspectedClubId(null);
+          setActiveTab('perfil');
+        }}
+      />
+      <AthleteDetailModal
+        atletaId={inspectedAthleteId}
+        onClose={() => setInspectedAthleteId(null)}
+        onOpenClub={(clubId) => {
+          setInspectedAthleteId(null);
+          setInspectedClubId(clubId);
+        }}
+      />
     </div>
   );
 };
