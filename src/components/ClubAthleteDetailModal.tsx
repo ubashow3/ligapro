@@ -212,10 +212,6 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                 )}
                 <p className="text-xs text-slate-300 flex flex-wrap items-center gap-1.5">
                   <span>{atleta.posicao}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num text-slate-300">
-                    ID: {atleta.id}
-                  </span>
                   {normalizedMatchShirt && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -297,10 +293,11 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                 <div className="p-3 rounded-xl bg-[#101713] border border-white/10">
                   <p className="text-[11px] text-slate-400 flex items-center gap-1">
                     <BadgeCheck className="w-3 h-3 text-[#22c55e]" />
-                    <span>ID do Jogador</span>
+                    <span>Posição</span>
                   </p>
-                  <p className="text-xs sm:text-sm font-bold text-[#22c55e] font-mono-num break-all mt-0.5">
-                    {atleta.id}
+                  <p className="text-sm font-bold text-white mt-0.5">
+                    {atleta.posicao}
+                    {normalizedMatchShirt ? ` · Camisa Nº ${normalizedMatchShirt} (súmula)` : ''}
                   </p>
                 </div>
 
@@ -322,23 +319,6 @@ export const AthleteDetailModal: React.FC<AthleteDetailModalProps> = ({
                   <p className="text-sm font-bold text-white mt-0.5">
                     {formatBirthDateWithAge(extra?.dataNascimento)}
                   </p>
-                </div>
-
-                <div className="sm:col-span-2 p-3 rounded-xl bg-[#101713] border border-white/10 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] text-slate-400">Posição no Cadastro</p>
-                    <p className="text-sm font-bold text-white mt-0.5">
-                      {atleta.posicao}
-                    </p>
-                  </div>
-                  <div className="sm:text-right">
-                    <p className="text-[11px] text-slate-400">Camisa na Súmula (neste jogo)</p>
-                    <p className="text-sm font-bold text-white mt-0.5">
-                      {normalizedMatchShirt
-                        ? `Nº ${normalizedMatchShirt}`
-                        : 'Não preenchida na súmula'}
-                    </p>
-                  </div>
                 </div>
               </div>
             </section>

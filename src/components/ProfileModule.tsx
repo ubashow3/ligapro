@@ -533,8 +533,7 @@ export const ProfileModule: React.FC = () => {
                   </p>
                   <p className="text-sm font-bold text-white">
                     {athleteClub?.nome ?? 'Clube da Liga'} ·{' '}
-                    {inspectedDetails.matchedAtleta.posicao} · ID{' '}
-                    {inspectedDetails.matchedAtleta.id}
+                    {inspectedDetails.matchedAtleta.posicao}
                   </p>
                 </div>
               </div>
