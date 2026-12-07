@@ -36,6 +36,7 @@ import {
 } from '../lib/ligaFullUtils';
 import { buildMatchPaymentBreakdown } from '../lib/pixUtils';
 import { MatchEventType } from '../types/league';
+import { AthleteDetailModal } from './ClubAthleteDetailModal';
 import { EditMatchModal } from './EditMatchModal';
 import { TeamCrest } from './TeamCrest';
 
@@ -98,6 +99,7 @@ export const SumulaModule: React.FC = () => {
   const [sheetStats, setSheetStats] = useState<Record<string, PlayerSheetStat>>({});
   const [savingSheet, setSavingSheet] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
+  const [inspectedAthleteId, setInspectedAthleteId] = useState<string | null>(null);
 
   const [period, setPeriod] = useState<'1º Tempo' | 'Intervalo' | '2º Tempo'>('1º Tempo');
   const [minute, setMinute] = useState(1);
@@ -863,21 +865,33 @@ export const SumulaModule: React.FC = () => {
 
                         {/* Jogador */}
                         <div className="col-span-2 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-sm font-semibold text-white truncate">
-                              {apelido || player.nome}
+                          <button
+                            type="button"
+                            onClick={() => setInspectedAthleteId(player.id)}
+                            title={
+                              hasOfficialAccess
+                                ? 'Clique para conferir dados de inscrição e detalhes do jogador'
+                                : 'Ver detalhes do jogador'
+                            }
+                            className="w-full text-left group cursor-pointer focus:outline-none"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-semibold text-white group-hover:text-[#22c55e] underline decoration-white/20 group-hover:decoration-[#22c55e] underline-offset-4 truncate transition-colors">
+                                {apelido || player.nome}
+                              </p>
+                              {suspension.isSuspended && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-bold text-rose-300">
+                                  <ShieldAlert className="w-3 h-3" />
+                                  SUSPENSO
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-400 truncate">
+                              {apelido ? `${player.nome} · ` : ''}
+                              {player.posicao}
+                              {hasOfficialAccess ? ' · Conferir ficha' : ''}
                             </p>
-                            {suspension.isSuspended && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-bold text-rose-300">
-                                <ShieldAlert className="w-3 h-3" />
-                                SUSPENSO
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400 truncate">
-                            {apelido ? `${player.nome} · ` : ''}
-                            {player.posicao}
-                          </p>
+                          </button>
                         </div>
 
                         {/* Gols */}
@@ -1270,7 +1284,17 @@ export const SumulaModule: React.FC = () => {
                           Nº {matchShirt}
                         </span>
                       )}
-                      {apelido || atleta?.nome || 'Atleta'}{' '}
+                      {atleta ? (
+                        <button
+                          type="button"
+                          onClick={() => setInspectedAthleteId(atleta.id)}
+                          className="hover:text-[#22c55e] underline decoration-white/20 hover:decoration-[#22c55e] underline-offset-4 cursor-pointer text-left"
+                        >
+                          {apelido || atleta.nome}
+                        </button>
+                      ) : (
+                        'Atleta'
+                      )}{' '}
                       <span className="font-normal text-slate-400">· {label}</span>
                     </p>
                   </div>
@@ -1545,6 +1569,20 @@ export const SumulaModule: React.FC = () => {
         key={editDetailsOpen ? partida.id : 'closed'}
         match={editDetailsOpen ? partida : null}
         onClose={() => setEditDetailsOpen(false)}
+      />
+
+      <AthleteDetailModal
+        atletaId={inspectedAthleteId}
+        onClose={() => setInspectedAthleteId(null)}
+        showRegistrationDocs={hasOfficialAccess}
+        matchShirtNumber={
+          inspectedAthleteId
+            ? sheetStats[inspectedAthleteId]?.shirtNumber ||
+              lineupNumbers[inspectedAthleteId] ||
+              null
+            : null
+        }
+        matchId={partida.id}
       />
     </div>
   );

@@ -31,6 +31,7 @@ import {
 } from '../lib/feedAlgorithm';
 import { compressImageClientSide } from '../lib/imageCompression';
 import { formatPhoneBR } from '../lib/ligaFullUtils';
+import { ClubDetailModal, AthleteDetailModal } from './ClubAthleteDetailModal';
 import { ResilientImage } from './ResilientImage';
 import { TeamCrest } from './TeamCrest';
 
@@ -90,6 +91,8 @@ export const ProfileModule: React.FC = () => {
   const [idolSearch, setIdolSearch] = useState('');
   const [idolTeamFilter, setIdolTeamFilter] = useState<string>('all');
   const [uploadingUserAvatar, setUploadingUserAvatar] = useState(false);
+  const [inspectedClubId, setInspectedClubId] = useState<string | null>(null);
+  const [inspectedAthleteId, setInspectedAthleteId] = useState<string | null>(null);
 
   const myBusinessExtra = currentUser
     ? ligaMeta.businessExtraByPerfilId?.[currentUser.perfilId]
@@ -379,7 +382,12 @@ export const ProfileModule: React.FC = () => {
             </div>
 
             {inspectedDetails.favTeam && (
-              <div className="px-3.5 py-2.5 rounded-2xl bg-[#0B100D] border border-white/10 flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setInspectedClubId(inspectedDetails.favTeam!.id)}
+                className="px-3.5 py-2.5 rounded-2xl bg-[#0B100D] border border-white/10 hover:border-[#22c55e]/50 flex items-center gap-2.5 self-start sm:self-auto shrink-0 text-left cursor-pointer transition-colors"
+                title="Ver detalhes do clube e atletas"
+              >
                 <TeamCrest team={inspectedDetails.favTeam} size="sm" />
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wide text-slate-400">
@@ -389,7 +397,7 @@ export const ProfileModule: React.FC = () => {
                     {inspectedDetails.favTeam.nome}
                   </p>
                 </div>
-              </div>
+              </button>
             )}
           </div>
 
@@ -424,12 +432,13 @@ export const ProfileModule: React.FC = () => {
                     <button
                       key={idol.id}
                       type="button"
-                      onClick={() => toggleFavoriteAthlete(idol.id)}
+                      onClick={() => setInspectedAthleteId(idol.id)}
                       className={`min-h-[34px] px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                         isFan
-                          ? 'bg-amber-400/15 border-amber-400/50 text-amber-200'
+                          ? 'bg-amber-400/15 border-amber-400/50 text-amber-200 hover:border-amber-300'
                           : 'bg-[#0B100D] border-white/10 text-slate-300 hover:border-amber-400/40'
                       }`}
+                      title="Ver detalhes do atleta e do clube"
                     >
                       <Star
                         className={`w-3.5 h-3.5 ${
@@ -743,6 +752,23 @@ export const ProfileModule: React.FC = () => {
             })
           )}
         </section>
+
+        <ClubDetailModal
+          clubId={inspectedClubId}
+          onClose={() => setInspectedClubId(null)}
+          onSelectAthlete={(id) => {
+            setInspectedClubId(null);
+            setInspectedAthleteId(id);
+          }}
+        />
+        <AthleteDetailModal
+          atletaId={inspectedAthleteId}
+          onClose={() => setInspectedAthleteId(null)}
+          onOpenClub={(clubId) => {
+            setInspectedAthleteId(null);
+            setInspectedClubId(clubId);
+          }}
+        />
       </div>
     );
   }
@@ -1113,8 +1139,9 @@ export const ProfileModule: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSubTab('teams')}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0B100D] border border-white/10 hover:border-[#22c55e]/50 flex items-center gap-2 cursor-pointer"
+                    onClick={() => setInspectedClubId(myTeam.id)}
+                    title="Ver detalhes do clube e elenco"
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0B100D] border border-white/10 hover:border-[#22c55e]/60 flex items-center gap-2 cursor-pointer transition-colors"
                   >
                     <TeamCrest team={myTeam} size="xs" />
                     <span className="text-xs font-semibold text-white">{myTeam.nome}</span>
@@ -1125,8 +1152,9 @@ export const ProfileModule: React.FC = () => {
                   <button
                     key={idol.id}
                     type="button"
-                    onClick={() => setSubTab('teams')}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-400/10 border border-amber-400/35 flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setInspectedAthleteId(idol.id)}
+                    title="Ver detalhes do atleta e do clube"
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-400/10 border border-amber-400/35 hover:border-amber-300 flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
                     <span className="text-xs font-semibold text-amber-200">
@@ -1828,6 +1856,31 @@ export const ProfileModule: React.FC = () => {
           )}
         </>
       )}
+
+      <ClubDetailModal
+        clubId={inspectedClubId}
+        onClose={() => setInspectedClubId(null)}
+        onSelectAthlete={(id) => {
+          setInspectedClubId(null);
+          setInspectedAthleteId(id);
+        }}
+        onManageFavorites={
+          currentUser
+            ? () => {
+                setInspectedClubId(null);
+                setSubTab('teams');
+              }
+            : undefined
+        }
+      />
+      <AthleteDetailModal
+        atletaId={inspectedAthleteId}
+        onClose={() => setInspectedAthleteId(null)}
+        onOpenClub={(clubId) => {
+          setInspectedAthleteId(null);
+          setInspectedClubId(clubId);
+        }}
+      />
     </div>
   );
 };
