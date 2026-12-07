@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Check,
   ImagePlus,
   KeyRound,
   Loader2,
   LogIn,
   Mail,
-  Star,
   Store,
   UserPlus,
   X,
@@ -29,10 +27,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
     authModalRegisterCategory,
     authPromptReason,
     closeAuthModal,
-    times,
-    atletas,
     perfis,
-    ligaMeta,
     leagueCity,
     getTimeById,
     registerUser,
@@ -75,8 +70,6 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
   const [bizWhatsapp, setBizWhatsapp] = useState('');
   const [bizInstagram, setBizInstagram] = useState('');
   const [bizPromo, setBizPromo] = useState('');
-  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
-  const [selectedAthleteIds, setSelectedAthleteIds] = useState<string[]>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [compressionNote, setCompressionNote] = useState<string | null>(null);
@@ -92,39 +85,15 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
       setRecoveryCode('');
       setNewPassword('');
       setConfirmNewPassword('');
-      if (selectedTeamIds.length === 0 && times[0]) {
-        setSelectedTeamIds([times[0].id]);
-      }
     }
   }, [
     authModalMode,
     authModalOpen,
     authModalRegisterCategory,
     isGatePage,
-    selectedTeamIds.length,
-    times,
   ]);
 
   const sampleFans = perfis.filter((p) => p.tipo === 'torcedor').slice(0, 3);
-
-  const selectSingleTeam = (teamId: string) => {
-    setSelectedTeamIds((prev) => (prev.includes(teamId) ? [] : [teamId]));
-  };
-
-  const toggleAthlete = (atletaId: string) => {
-    setSelectedAthleteIds((prev) =>
-      prev.includes(atletaId)
-        ? prev.filter((id) => id !== atletaId)
-        : [...prev, atletaId]
-    );
-  };
-
-  const prioritizedAthletes = [...atletas].sort((a, b) => {
-    const aIn = a.time_id && selectedTeamIds.includes(a.time_id) ? 1 : 0;
-    const bIn = b.time_id && selectedTeamIds.includes(b.time_id) ? 1 : 0;
-    if (aIn !== bIn) return bIn - aIn;
-    return b.gols - a.gols;
-  });
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -167,9 +136,8 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
         nome: regNome,
         email: regEmail,
         password: regPassword,
-        favoriteTeamIds:
-          accountCategory === 'empresa' ? selectedTeamIds.slice(0, 1) : selectedTeamIds.slice(0, 1),
-        favoriteAthleteIds: accountCategory === 'empresa' ? [] : selectedAthleteIds,
+        favoriteTeamIds: [],
+        favoriteAthleteIds: [],
         avatarFile,
         accountCategory,
         businessInfo:
@@ -262,7 +230,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
               : authPromptReason ??
                 (mode === 'login'
                   ? 'Use seu e-mail e senha (Torcedor, Administrador Geral, Admin da Liga ou Mesário).'
-                  : 'Escolha 1 time do coração e vire fã de quantos jogadores quiser. Jogadores cadastrados nos clubes também devem se cadastrar aqui para participar da rede social.')}
+                  : 'Preencha seus dados básicos para criar sua conta na rede social.')}
           </p>
         </div>
         {!isGatePage && (
@@ -722,7 +690,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
               </div>
             )}
 
-            {accountCategory === 'empresa' ? (
+            {accountCategory === 'empresa' && (
               <div className="space-y-3 pt-1 border-t border-white/10">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -817,91 +785,6 @@ export const AuthCard: React.FC<AuthCardProps> = ({ isGatePage = false }) => {
                   />
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-300">
-                      Escolha o seu Time (apenas 1 clube)
-                    </span>
-                    <span className="text-xs text-[#22c55e] tabular-nums">
-                      {selectedTeamIds[0]
-                        ? getTimeById(selectedTeamIds[0])?.sigla ?? '1 selecionado'
-                        : 'Nenhum selecionado'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
-                    {times.map((t) => {
-                      const selected = selectedTeamIds[0] === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => selectSingleTeam(t.id)}
-                          className={`min-h-[44px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
-                            selected
-                              ? 'bg-[#22c55e]/15 border-[#22c55e] text-white'
-                              : 'bg-[#0B100D] border-white/10 text-slate-300 hover:border-white/25'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <TeamCrest team={t} size="xs" />
-                            <span className="text-xs font-semibold truncate">{t.nome}</span>
-                          </div>
-                          {selected && <Check className="w-4 h-4 text-[#22c55e] shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {atletas.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-300">
-                        Jogadores que você é fã (quantos quiser)
-                      </span>
-                      <span className="text-xs text-amber-300 tabular-nums">
-                        {selectedAthleteIds.length} ídolo(s)
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
-                      {prioritizedAthletes.slice(0, 24).map((a) => {
-                        const selected = selectedAthleteIds.includes(a.id);
-                        const club = getTimeById(a.time_id);
-                        return (
-                          <button
-                            key={a.id}
-                            type="button"
-                            onClick={() => toggleAthlete(a.id)}
-                            className={`min-h-[42px] px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
-                              selected
-                                ? 'bg-amber-400/15 border-amber-400/60 text-white'
-                                : 'bg-[#0B100D] border-white/10 text-slate-300 hover:border-white/25'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <span className="text-xs font-semibold truncate block">
-                                {ligaMeta.athleteExtraById[a.id]?.apelido || a.nome}
-                              </span>
-                              <span className="text-[10px] text-slate-400 truncate block">
-                                {club?.sigla ?? 'LIGA'} · {a.posicao}
-                              </span>
-                            </div>
-                            <Star
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                selected ? 'fill-amber-300 text-amber-300' : 'text-slate-500'
-                              }`}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
             )}
 
             <button

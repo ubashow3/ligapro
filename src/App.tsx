@@ -66,6 +66,7 @@ function AppShell() {
     isInstallerRoute,
     hasSystemAdmin,
     serverAdminStatusLoaded,
+    supabaseStatus,
     currentUser,
   } = useLeague();
 
@@ -82,7 +83,7 @@ function AppShell() {
     );
   }
 
-  if (isInstallerRoute || (!hasSystemAdmin && !currentUser)) {
+  if (isInstallerRoute || (!hasSystemAdmin && !supabaseStatus.schemaReady && !currentUser)) {
     return (
       <>
         <ServerInstallerView />

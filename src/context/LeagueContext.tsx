@@ -1246,7 +1246,17 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
         // Ignore if running without backend
       });
 
-    void Promise.all([statusPromise, sessionPromise]).finally(() => {
+    const supabaseStatusPromise = fetch('/api/supabase/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: SupabaseStatus | null) => {
+        if (!active || !payload) return;
+        setSupabaseStatus(payload);
+      })
+      .catch(() => {
+        // Ignore if running without backend
+      });
+
+    void Promise.all([statusPromise, sessionPromise, supabaseStatusPromise]).finally(() => {
       if (active) setServerAdminStatusLoaded(true);
     });
 
@@ -1304,16 +1314,6 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
           }));
         }
       )
-      .catch(() => {
-        // Ignore if running without backend
-      });
-
-    fetch('/api/supabase/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: SupabaseStatus | null) => {
-        if (!active || !payload) return;
-        setSupabaseStatus(payload);
-      })
       .catch(() => {
         // Ignore if running without backend
       });
@@ -2322,9 +2322,6 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       }
       if (password.length < 6) {
         throw new Error('A senha precisa ter pelo menos 6 caracteres.');
-      }
-      if (accountCategory === 'torcedor' && favoriteTeamIds.length === 0) {
-        throw new Error('Escolha o time que você torce (1 clube).');
       }
 
       const singleTeamIds = favoriteTeamIds.slice(0, 1);
@@ -4616,6 +4613,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       showToast('Sistema já instalado. A estrutura do banco fica bloqueada após a instalação.');
       return;
     }
+    setIsInstallerRoute(true);
     setBootstrappingDb(true);
     try {
       const headers: Record<string, string> = {};

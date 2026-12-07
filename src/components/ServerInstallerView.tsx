@@ -124,23 +124,36 @@ export const ServerInstallerView: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#080C0A] text-slate-100 flex items-center justify-center px-4 py-8 sm:py-10">
       <section className="max-w-2xl w-full bg-[#101713] border border-[#22c55e]/40 rounded-3xl p-5 sm:p-8 space-y-6 shadow-2xl">
-        <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#22c55e] text-slate-950 flex items-center justify-center shrink-0">
-            <Server className="w-6 h-6" />
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-[#22c55e] text-slate-950 flex items-center justify-center shrink-0">
+              <Server className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-[#22c55e] uppercase tracking-wide">
+                Instalação Inicial do Sistema
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                Banco de Dados, Cidade e Administrador Geral
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Esta tela aparece apenas na primeira instalação. Após concluir, a estrutura do banco
+                de dados e o Administrador Geral ficam bloqueados para evitar alterações acidentais
+                no sistema em funcionamento.
+              </p>
+            </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-[#22c55e] uppercase tracking-wide">
-              Instalação Inicial do Sistema
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-              Banco de Dados, Cidade e Administrador Geral
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Esta tela aparece apenas na primeira instalação. Após concluir, a estrutura do banco
-              de dados e o Administrador Geral ficam bloqueados para evitar alterações acidentais
-              no sistema em funcionamento.
-            </p>
-          </div>
+
+          {supabaseStatus.schemaReady && (
+            <button
+              type="button"
+              onClick={() => exitInstallerRoute(true)}
+              className="min-h-[40px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Voltar para Entrar</span>
+            </button>
+          )}
         </div>
 
         {/* Passo 1: Banco de Dados Supabase */}
