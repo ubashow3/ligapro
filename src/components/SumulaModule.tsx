@@ -732,8 +732,8 @@ export const SumulaModule: React.FC = () => {
         {/* MODE 1: TABELA RÁPIDA (EXACT LIGAFULL FLOW) */}
         {mode === 'sheet' && (
           <div className="space-y-4">
-            {/* Important Match-Day Shirt Number Notice */}
-            {!isClosed && (
+            {/* Important Match-Day Shirt Number Notice (apenas para quem preenche a súmula) */}
+            {!isClosed && canEditThisMatch && (
               <div className="px-3.5 py-2.5 rounded-xl bg-[#0B100D] border border-white/10 text-xs text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>
                   <strong className="text-[#22c55e]">Numeração por jogo:</strong> O campo{' '}
@@ -744,7 +744,7 @@ export const SumulaModule: React.FC = () => {
               </div>
             )}
 
-            {missingNumberPlayers.length > 0 && !isClosed && (
+            {missingNumberPlayers.length > 0 && !isClosed && canEditThisMatch && (
               <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>

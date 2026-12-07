@@ -325,6 +325,12 @@ export const ChampionshipsModule: React.FC = () => {
 
   const isAdmin = isLeagueAdminRole(role);
 
+  useEffect(() => {
+    if (!isAdmin && subTab === 'financeiro') {
+      setSubTab('matches');
+    }
+  }, [isAdmin, subTab]);
+
   const handleOpenSumula = (partidaId: string) => {
     setSumulaPartidaId(partidaId);
     setActiveTab('sumula');
@@ -431,7 +437,9 @@ export const ChampionshipsModule: React.FC = () => {
             { id: 'clubs', label: 'Clubes', icon: Shield },
             { id: 'standings', label: 'Classificação', icon: Trophy },
             { id: 'rankings', label: 'Artilharia', icon: Award },
-            { id: 'financeiro', label: 'Financeiro', icon: DollarSign },
+            ...(isAdmin
+              ? [{ id: 'financeiro', label: 'Financeiro', icon: DollarSign } as const]
+              : []),
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -643,16 +651,16 @@ export const ChampionshipsModule: React.FC = () => {
                               : 'Editar Súmula'}
                           </span>
                         </button>
-                      ) : role === 'mesario' ? (
+                      ) : (
                         <button
                           type="button"
                           onClick={() => handleOpenSumula(m.id)}
-                          className="min-h-[40px] px-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-semibold text-slate-300 flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[40px] px-4 rounded-xl bg-[#22c55e]/15 border border-[#22c55e]/35 hover:bg-[#22c55e]/25 text-xs font-bold text-[#22c55e] flex items-center gap-1.5 cursor-pointer"
                         >
                           <ClipboardList className="w-3.5 h-3.5" />
-                          <span>Ver Súmula (Leitura)</span>
+                          <span>Súmula</span>
                         </button>
-                      ) : null}
+                      )}
                       {isAdmin && (
                         <button
                           type="button"
@@ -1096,7 +1104,7 @@ export const ChampionshipsModule: React.FC = () => {
       {/* ================================================================= */}
       {/* TAB 5: FINANCEIRO E CONFIGURAÇÕES + MULTAS POR CLUBE (LigaFull)   */}
       {/* ================================================================= */}
-      {subTab === 'financeiro' && (
+      {subTab === 'financeiro' && isAdmin && (
         <section className="space-y-5">
           {/* Resumo Financeiro do Campeonato */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
